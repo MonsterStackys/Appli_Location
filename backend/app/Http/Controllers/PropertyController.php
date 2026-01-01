@@ -122,6 +122,7 @@ class PropertyController extends Controller
     public function toggleFavorite($id)
     {
         $property = Property::findOrFail($id);
+        /** @var \App\Models\User $user */
         $user = Auth::user();
         $favorite = Favorite::where('property_id', $id)
             ->where('user_id',$user->id)
@@ -139,5 +140,39 @@ class PropertyController extends Controller
             $property->increment('likes');
             return response()->json(['liked' => true]);
         }
+    }
+
+    public function myProperties(Request $request){
+
+        $userId = Auth::id();
+        if (!$userId) {
+           return response()->json(['message'=>'Unauthenticated'], 401);
+        }
+
+        $properties = \App\Models\Property::where('user_id', $userId)
+            ->with('images')
+            ->latest()
+            ->paginate($request->per_page ?? 15);
+
+        return response()->json($properties);
+    }
+
+
+    public function favoriteProperties(Request $request) {
+        $userId = Auth::id();
+        
+        if (!$userId) {
+            return response()->json(['message' => 'Unauthenticated'], 401);
+        }
+
+        $properties = Property::where('is_active', true)
+            ->whereHas('favorites', function($query) use ($userId) {
+                $query->where('user_id', $userId);
+            })
+            ->with('images')
+            ->latest()
+            ->paginate($request->per_page ?? 15);
+
+        return response()->json($properties);
     }
 }
